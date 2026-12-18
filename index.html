@@ -39,6 +39,7 @@
   button.primary:hover:not(:disabled){filter:brightness(1.12);box-shadow:0 6px 24px -6px rgba(144,25,240,.7)}
   button.primary.done{background:var(--cyan);color:#000}
   button .ico svg{width:12px;height:12px;display:block}
+  button.copied{background:var(--cyan);border-color:transparent;color:#000}
 
   /* ---------- tabs ---------- */
   .tabs{display:flex;align-items:center;gap:8px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:thin}
@@ -187,6 +188,7 @@
         <div><b id="sChars">0</b><span>caracteres</span></div>
       </div>
       <div class="btns">
+        <button type="button" id="copyBtn" title="Copia el texto sin formato para pegarlo en Google Docs, Slack, correos, etc."><span id="copyTxt">Copiar</span></button>
         <button type="button" id="dlTxt">Descargar TXT</button>
         <button type="button" id="dlPdf">Descargar PDF</button>
         <button type="button" class="primary" id="mailBtn">Enviar por correo<span class="ico" aria-hidden="true"><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="1" y="2.5" width="10" height="7" rx="1.2"/><path d="m1.5 3 4.5 3.5L10.5 3"/></svg></span></button>
@@ -451,6 +453,30 @@
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+
+  // ---------- copiar sin formato ----------
+  function fallbackCopy(s) {
+    const ta = document.createElement('textarea');
+    ta.value = s; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, s.length);
+    let ok = false; try { ok = document.execCommand('copy'); } catch {}
+    ta.remove(); return ok;
+  }
+  let copyTimer;
+  $('#copyBtn').addEventListener('click', async () => {
+    syncFromEditor();
+    const s = plainText();
+    if (!s) { toast('La nota está vacía'); return; }
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(s); ok = true; } } catch {}
+    if (!ok) ok = fallbackCopy(s);
+    const b = $('#copyBtn');
+    $('#copyTxt').textContent = ok ? '¡Copiado!' : 'No se pudo copiar';
+    b.classList.toggle('copied', ok);
+    toast(ok ? 'Texto copiado sin formato' : 'No se pudo copiar. Selecciona el texto y cópialo a mano.');
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { $('#copyTxt').textContent = 'Copiar'; b.classList.remove('copied'); }, 1800);
+  });
 
   $('#dlTxt').addEventListener('click', () => {
     syncFromEditor();
